@@ -1,0 +1,6 @@
+{
+  "name": "Simulator CAD 3D Transmisi Otomatis",
+  "description": "Simulator CAD 3D interaktif dan edukatif untuk sistem transmisi otomatis konvensional dengan torque converter, planetary gear set, kopling multi-pelat, dan visualisasi aliran tenaga.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
