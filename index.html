@@ -157,7 +157,7 @@
     /* 1. TOP BAR HEADER */
     .cad-header {
       flex-shrink: 0;
-      height: 48px;
+      height: 52px;
       padding: 0 12px;
       background: var(--bg-header);
       border-bottom: 1px solid var(--border-main);
@@ -190,39 +190,51 @@
     .hdr-title-wrap {
       min-width: 0;
     }
-    .hdr-kicker-row {
+    .hdr-title-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      min-width: 0;
+    }
+    .hdr-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.15;
     }
     .hdr-badge {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      padding: 1px 6px;
+      padding: 1.5px 6px;
       border-radius: 4px;
       background: var(--accent-sky-bg);
       color: var(--accent-sky);
       border: 1px solid var(--accent-sky-bd);
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .hdr-sub {
       font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-    .hdr-title {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text-main);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      line-height: 1.2;
-      margin-top: 1px;
     }
+    .hdr-sub .sub-amber { color: var(--accent-amber); }
+    .hdr-sub .sub-sky { color: var(--accent-sky); }
+    .hdr-sub .sub-emerald { color: var(--accent-emerald); }
+    .hdr-sub .sub-sep { color: var(--text-muted); }
 
     .hdr-status-center {
       display: flex;
@@ -892,22 +904,22 @@
       font-size: 12px;
     }
 
-    /* 4. BOTTOM CONTROL BAR (COMPACT FOOTER DOCK) */
+    /* 4. BOTTOM CONTROL BAR (FULL-WIDTH JUSTIFIED FOOTER DOCK) */
     #cad-footer-dock {
       flex-shrink: 0;
-      padding: 4px 10px max(4px, env(safe-area-inset-bottom));
+      padding: 5px 12px max(5px, env(safe-area-inset-bottom));
       background: var(--bg-header);
       border-top: 1px solid var(--border-main);
       z-index: 30;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
     }
     .footer-inner {
       display: flex;
       align-items: center;
-      justify-content: flex-start;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 8px;
       width: 100%;
     }
     .footer-group {
@@ -921,11 +933,10 @@
       grid-area: sliders;
       flex: 1 1 auto;
       display: grid;
-      grid-template-columns: repeat(4, minmax(96px, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       min-width: 0;
-      max-width: 640px;
     }
     .footer-overlays {
       grid-area: overlays;
@@ -943,40 +954,40 @@
     }
 
     .footer-info-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-soft);
+      width: 100%;
+    }
+    .dock-info-cell {
       display: flex;
       align-items: center;
-      justify-content: flex-start;
-      gap: 10px;
-      padding-top: 3px;
-      border-top: 1px solid var(--border-soft);
-      overflow-x: auto;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-    }
-    .footer-info-strip::-webkit-scrollbar,
-    .footer-overlays::-webkit-scrollbar { display: none; }
-    .dock-info-cell {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding-right: 10px;
-      border-right: 1px solid var(--border-main);
-      flex-shrink: 0;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      min-width: 0;
       white-space: nowrap;
     }
-    .dock-info-cell:last-child { padding-right: 0; border-right: none; }
     .dock-info-lbl {
       font-size: 9px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: var(--text-muted);
+      flex-shrink: 0;
     }
     .dock-info-val {
       font-family: var(--font-mono);
       font-size: 10px;
       font-weight: 700;
       color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .dock-info-val.sky { color: var(--accent-sky); }
     .dock-info-val.amber { color: var(--accent-amber); }
@@ -984,8 +995,8 @@
     .dock-info-val.rose { color: var(--accent-rose); }
 
     .ctrl-btn {
-      height: 26px;
-      padding: 0 7px;
+      height: 27px;
+      padding: 0 8px;
       border-radius: 6px;
       border: 1px solid var(--border-main);
       background: var(--bg-btn);
@@ -996,7 +1007,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 4px;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
@@ -1043,11 +1054,12 @@
       align-items: center;
       gap: 5px;
       min-width: 0;
-      height: 26px;
-      padding: 0 6px;
+      height: 27px;
+      padding: 0 7px;
       border-radius: 6px;
       background: var(--bg-input);
       border: 1px solid var(--border-soft);
+      overflow: hidden;
     }
     .slider-lbl {
       font-family: var(--font-mono);
@@ -1055,12 +1067,14 @@
       font-weight: 600;
       color: var(--text-muted);
       white-space: nowrap;
+      flex-shrink: 0;
     }
     input[type="range"].cad-slider {
       -webkit-appearance: none;
       appearance: none;
-      flex: 1;
-      min-width: 38px;
+      flex: 1 1 0%;
+      width: 0;
+      min-width: 26px;
       height: 4px;
       border-radius: 999px;
       background: var(--slider-track);
@@ -1070,8 +1084,8 @@
     input[type="range"].cad-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 12px;
-      height: 12px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
       background: #0ea5e9;
       border: 2px solid #ffffff;
@@ -1082,7 +1096,8 @@
       font-family: var(--font-mono);
       font-size: 10px;
       font-weight: 700;
-      min-width: 30px;
+      flex-shrink: 0;
+      white-space: nowrap;
       text-align: right;
     }
 
@@ -1099,70 +1114,90 @@
       cursor: pointer;
     }
 
-    @media (max-width: 1280px) {
-      .hdr-status-center, .hud-legend, .hdr-sub, .footer-sep { display: none; }
+    @media (max-width: 1440px) {
+      .footer-sep { display: none; }
       .footer-inner {
         display: grid;
-        grid-template-columns: auto auto;
-        justify-content: start;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
         grid-template-areas:
           "transport overlays"
           "sliders sliders";
-        gap: 4px 8px;
+        gap: 5px 8px;
+      }
+      .footer-transport {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .footer-transport .ctrl-btn {
+        flex: 1 1 0;
+        padding: 0 5px;
+      }
+      .footer-transport .gear-seg {
+        flex: 1.35 1 0;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      .footer-transport .gear-btn {
+        min-width: 0;
+        width: 100%;
+        padding: 0;
+      }
+      .footer-overlays {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .footer-overlays .ctrl-btn {
+        width: 100%;
+        padding: 0 4px;
       }
       .footer-sliders {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 5px;
+        gap: 6px;
         width: 100%;
-        max-width: none;
       }
-      .footer-overlays {
-        display: flex;
-        flex-wrap: nowrap;
-        gap: 4px;
-      }
+    }
+
+    @media (max-width: 1280px) {
+      .hdr-status-center, .hud-legend { display: none; }
       .hud-card { min-width: 0; flex: 1 1 220px; }
     }
 
     @media (max-width: 900px) {
       .footer-inner {
         grid-template-columns: 1fr;
-        justify-content: stretch;
         grid-template-areas:
           "transport"
           "sliders"
           "overlays";
-        gap: 4px;
-      }
-      .footer-transport {
-        width: 100%;
-        justify-content: flex-start;
-        flex-wrap: wrap;
-        gap: 4px;
+        gap: 5px;
       }
       .footer-sliders {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .footer-info-strip {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 4px;
       }
-      .footer-overlays {
-        display: flex;
-        flex-wrap: nowrap;
-        justify-content: flex-start;
-        overflow-x: auto;
-        gap: 4px;
-        width: 100%;
-      }
+      .dock-info-cell { grid-column: span 2; }
+      .dock-info-cell:nth-child(n+4) { grid-column: span 3; }
     }
 
     @media (max-width: 820px) {
-      .cad-header { height: 40px; padding: 0 8px; gap: 6px; }
-      .hdr-icon-box { width: 28px; height: 28px; border-radius: 7px; }
-      .hdr-title { font-size: 12px; }
+      .cad-header { height: 46px; padding: 0 8px; gap: 6px; }
+      .hdr-icon-box { width: 30px; height: 30px; border-radius: 8px; }
+      .hdr-title { font-size: 13px; }
+      .hdr-badge { font-size: 8.5px; padding: 1px 5px; }
+      .hdr-sub { font-size: 9.5px; gap: 4px; }
       .hdr-btn { height: 28px; padding: 0 7px; font-size: 11px; }
       .hdr-btn-icon { width: 28px; }
-      .cad-ribbon { height: 32px; padding: 0 8px; gap: 4px; }
+      .cad-ribbon { height: 34px; padding: 0 8px; gap: 4px; }
       .ribbon-lbl { display: none; }
-      .mode-btn { height: 24px; padding: 0 7px; font-size: 10.5px; }
+      .mode-btn { height: 25px; padding: 0 8px; font-size: 10.5px; }
 
       .panel-telemetry, .panel-inspector {
         top: auto !important;
@@ -1175,30 +1210,70 @@
       }
       .panel-drawer { width: min(390px, 100vw); }
 
-      #cad-footer-dock { padding: 4px 8px max(4px, env(safe-area-inset-bottom)); gap: 3px; }
-      .footer-sliders {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 4px;
-      }
+      #cad-footer-dock { padding: 5px 8px max(5px, env(safe-area-inset-bottom)); gap: 4px; }
     }
 
-    @media (max-width: 580px) {
+    @media (max-width: 640px) {
       .hdr-btn-lbl { display: none; }
-      .hdr-badge { font-size: 8.5px; padding: 1px 4px; }
-      .hdr-title { font-size: 11.5px; }
+      .hdr-title { font-size: 12px; }
+      .hdr-badge { font-size: 8px; padding: 1px 4px; }
+      .hdr-sub { font-size: 8.5px; gap: 3px; }
       .hud-top-overlay { flex-wrap: wrap; gap: 5px; }
       .hud-card { flex: 1 1 170px; padding: 5px 7px; }
-      .footer-transport { gap: 3px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-      .footer-transport::-webkit-scrollbar { display: none; }
-      .ctrl-btn { height: 24px; padding: 0 5px; font-size: 9.5px; gap: 2.5px; }
-      .ctrl-btn .ico-sm { width: 12px; height: 12px; }
-      .gear-btn { min-width: 21px; height: 20px; padding: 0 4px; font-size: 10px; }
-      .slider-item { height: 23px; padding: 0 5px; gap: 4px; }
-      .slider-lbl { font-size: 9px; }
-      .slider-num { min-width: 28px; font-size: 9.5px; }
-      .dock-info-cell { gap: 4px; padding-right: 7px; }
+
+      .footer-transport {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .footer-transport .ctrl-btn {
+        height: 30px;
+        font-size: 11px;
+        padding: 0 4px;
+      }
+      .footer-transport .gear-seg {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        width: 100%;
+      }
+      .footer-transport .gear-btn {
+        height: 27px;
+        font-size: 11.5px;
+      }
+
+      .slider-item { height: 30px; padding: 0 7px; gap: 5px; }
+      .slider-lbl { font-size: 10px; }
+      .slider-num { font-size: 10.5px; }
+      input[type="range"].cad-slider::-webkit-slider-thumb {
+        width: 15px;
+        height: 15px;
+      }
+
+      .footer-overlays {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .footer-overlays .ctrl-btn {
+        height: 30px;
+        font-size: 11px;
+        padding: 0 4px;
+      }
+
+      .footer-info-strip {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .dock-info-cell { padding: 3px 6px; }
+      .dock-info-cell:nth-child(-n+2) { grid-column: span 3; }
+      .dock-info-cell:nth-child(n+3) {
+        grid-column: span 2;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
+      }
       .dock-info-lbl { font-size: 8.5px; }
-      .dock-info-val { font-size: 9.5px; }
+      .dock-info-val { font-size: 9.5px; width: 100%; }
     }
   </style>
 </head>
@@ -1221,11 +1296,17 @@
         </svg>
       </div>
       <div class="hdr-title-wrap">
-        <div class="hdr-kicker-row">
+        <div class="hdr-title-row">
+          <h1 class="hdr-title">Simulator Transmisi Otomatis Konvensional (4-Kecepatan)</h1>
           <span class="hdr-badge">3D CAD LAB</span>
-          <span class="hdr-sub">OTOMOTIF · KONVERTER TORSI &amp; PLANETARY</span>
         </div>
-        <h1 class="hdr-title">Simulator Transmisi Otomatis Konvensional (4-Kecepatan)</h1>
+        <div class="hdr-sub">
+          <span class="sub-amber">Konverter Torsi</span>
+          <span class="sub-sep">·</span>
+          <span class="sub-sky">Planetary Gear</span>
+          <span class="sub-sep">·</span>
+          <span class="sub-emerald">Kopling Multi-Pelat</span>
+        </div>
       </div>
     </div>
 
