@@ -3028,7 +3028,7 @@
         g.add(innerRace, outerRace);
 
         const ballGeom = new THREE.SphereGeometry(ballR, 12, 12);
-        const ballMat = m.chromeRoller.clone();
+        const ballMat = this.makeCuttable(m.chromeRoller.clone());
         for (let i = 0; i < ballCount; i++) {
           const a = (i * Math.PI * 2) / ballCount;
           const ball = new THREE.Mesh(ballGeom, ballMat);
@@ -3056,7 +3056,7 @@
         const len = (outerR - innerR) * 0.72;
         const midR = (innerR + outerR) * 0.5;
         const needleGeom = new THREE.CylinderGeometry(thickness * 0.22, thickness * 0.22, len, 8);
-        const needleMat = m.chromeRoller.clone();
+        const needleMat = this.makeCuttable(m.chromeRoller.clone());
         for (let i = 0; i < needleCount; i++) {
           const a = (i * Math.PI * 2) / needleCount;
           const n = new THREE.Mesh(needleGeom, needleMat);
@@ -3144,9 +3144,10 @@
 
         // 4 mounting bolts joining flexplate to Front Cover lugs
         const boltGeom = new THREE.CylinderGeometry(mm(4.5), mm(4.5), mm(14), 12).rotateX(Math.PI / 2);
+        const boltMat = this.builder.makeCuttable(m.machinedSteel.clone());
         for (let i = 0; i < 4; i++) {
           const a = (i * Math.PI) / 2 + Math.PI / 4;
-          const bolt = new THREE.Mesh(boltGeom, m.machinedSteel.clone());
+          const bolt = new THREE.Mesh(boltGeom, boltMat);
           bolt.position.set(Math.cos(a) * mm(104), Math.sin(a) * mm(104), zFlex + mm(7));
           this.flexplateGroup.add(bolt);
         }
@@ -3244,9 +3245,10 @@
 
         // 6 Torsion Damper Springs arranged tangentially around Z
         const springGeom = new THREE.CylinderGeometry(mm(3.6), mm(3.6), mm(22), 12);
+        const springMat = this.builder.makeCuttable(m.statorAlum.clone());
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI * 2) / 6;
-          const sp = new THREE.Mesh(springGeom, m.statorAlum.clone());
+          const sp = new THREE.Mesh(springGeom, springMat);
           sp.position.set(Math.cos(a) * mm(64), Math.sin(a) * mm(64), zLock + mm(5));
           sp.rotation.z = a;
           this.lockupGroup.add(sp);
@@ -3387,9 +3389,10 @@
         this.statorGroup.add(innerRace);
 
         const spragGeom = new THREE.BoxGeometry(mm(6.5), mm(3.8), mm(12));
+        const spragMat = this.builder.makeCuttable(m.cutEdgeRed.clone());
         for (let i = 0; i < 12; i++) {
           const a = (i * Math.PI * 2) / 12;
-          const sprag = new THREE.Mesh(spragGeom, m.cutEdgeRed.clone());
+          const sprag = new THREE.Mesh(spragGeom, spragMat);
           sprag.position.set(Math.cos(a) * mm(30.8), Math.sin(a) * mm(30.8), zStator);
           sprag.rotation.z = a + 0.35;
           sprag.userData.baseAngle = a;
@@ -3735,21 +3738,22 @@
 
         const portSuction = new THREE.Mesh(
           this.builder.createAnnularCylinder(mm(34), mm(45), mm(2), 0.65 * Math.PI, 0.55 * Math.PI),
-          new THREE.MeshBasicMaterial({ color: 0x0284c7 })
+          this.builder.makeCuttable(new THREE.MeshBasicMaterial({ color: 0x0284c7 }))
         );
         portSuction.position.z = this.zCenter + mm(7.5);
         const portDischarge = new THREE.Mesh(
           this.builder.createAnnularCylinder(mm(34), mm(45), mm(2), 1.45 * Math.PI, 0.48 * Math.PI),
-          new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+          this.builder.makeCuttable(new THREE.MeshBasicMaterial({ color: 0xf59e0b }))
         );
         portDischarge.position.z = this.zCenter + mm(7.5);
         this.group.add(portSuction, portDischarge);
 
         // 6 Perimeter Pump Housing Bolts
         const boltGeom = new THREE.CylinderGeometry(mm(3), mm(3), mm(26), 10).rotateX(Math.PI / 2);
+        const pumpBoltMat = this.builder.makeCuttable(m.darkSteel.clone());
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI * 2) / 6 + 0.3;
-          const b = new THREE.Mesh(boltGeom, m.darkSteel.clone());
+          const b = new THREE.Mesh(boltGeom, pumpBoltMat);
           b.position.set(Math.cos(a) * mm(58.5), Math.sin(a) * mm(58.5), this.zCenter);
           this.group.add(b);
         }
@@ -3992,9 +3996,10 @@
         carrierGroup.add(spiderFront, spiderRear);
 
         const bridgeGeom = new THREE.BoxGeometry(mm(9), mm(9), width + mm(4));
+        const bridgeMat = this.builder.makeCuttable(this.builder.materials.darkSteel.clone());
         for (let i = 0; i < phis.length; i++) {
           const midPhi = (phis[i] + phis[(i + 1) % phis.length]) * 0.5 + (i === phis.length - 1 ? Math.PI : 0);
-          const bridge = new THREE.Mesh(bridgeGeom, this.builder.materials.darkSteel.clone());
+          const bridge = new THREE.Mesh(bridgeGeom, bridgeMat);
           bridge.position.set(Math.cos(midPhi) * (orbitR + mm(2)), Math.sin(midPhi) * (orbitR + mm(2)), 0);
           bridge.rotation.z = midPhi;
           carrierGroup.add(bridge);
@@ -4681,9 +4686,10 @@
 
         this.f1Sprags = [];
         const spragGeom = new THREE.BoxGeometry(mm(6.5), mm(3.6), mm(13));
+        const f1SpragMat = this.builder.makeCuttable(m.cutEdgeRed.clone());
         for (let i = 0; i < 12; i++) {
           const a = (i * Math.PI * 2) / 12;
-          const sp = new THREE.Mesh(spragGeom, m.cutEdgeRed.clone());
+          const sp = new THREE.Mesh(spragGeom, f1SpragMat);
           sp.position.set(Math.cos(a) * mm(60.5), Math.sin(a) * mm(60.5), 0);
           sp.rotation.z = a + 0.28;
           sp.userData.baseAngle = a;
