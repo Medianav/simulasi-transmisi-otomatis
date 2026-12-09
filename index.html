@@ -2237,7 +2237,7 @@
 
         const width = container.clientWidth || window.innerWidth;
         const height = container.clientHeight || window.innerHeight;
-        this.camera = new THREE.PerspectiveCamera(40, width / height, 0.2, 450);
+        this.camera = new THREE.PerspectiveCamera(40, width / height, 0.2, 700);
         this.camera.position.set(...CONFIG.CAM_DEFAULT.pos);
 
         this.renderer = new THREE.WebGLRenderer({
@@ -2256,15 +2256,19 @@
           }
         } catch (_) {}
         this.isSoftwareGl = isSoftwareGl;
+        this.isMobileGpu = Boolean(
+          (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+          (navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 1024)
+        );
 
         this.renderer.setSize(width, height);
-        this.renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+        const maxDpr = this.isMobileGpu ? 1.5 : 2;
+        this.renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.15;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.localClippingEnabled = true;
-        this.renderer.shadowMap.enabled = !isSoftwareGl;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.enabled = false;
 
         // Stationary 1/4 (90°) world-space cutaway planes along Z-axis removing camera-facing quadrant (x < 0 && y > 0)
         this.cutawayPlanes = [
@@ -2317,17 +2321,6 @@
 
         const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.35);
         keyLight.position.set(-42, 60, -38);
-        if (!this.isSoftwareGl) {
-          keyLight.castShadow = true;
-          keyLight.shadow.mapSize.set(1024, 1024);
-          keyLight.shadow.camera.near = 10;
-          keyLight.shadow.camera.far = 175;
-          keyLight.shadow.camera.left = -45;
-          keyLight.shadow.camera.right = 45;
-          keyLight.shadow.camera.top = 35;
-          keyLight.shadow.camera.bottom = -35;
-          keyLight.shadow.bias = -0.0005;
-        }
         this.scene.add(keyLight);
 
         const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.25);
@@ -2338,12 +2331,16 @@
         fillLight.position.set(-36, -18, 14);
         this.scene.add(fillLight);
 
-        if (!this.isSoftwareGl && RectAreaLightUniformsLib) {
+        if (!this.isSoftwareGl && !this.isMobileGpu && RectAreaLightUniformsLib) {
           RectAreaLightUniformsLib.init();
           const rect = new THREE.RectAreaLight(0xffffff, 1.35, 16, 65);
           rect.position.set(-14, 38, 0);
           rect.lookAt(0, 0, 0);
           this.scene.add(rect);
+        } else if (!this.isSoftwareGl) {
+          const topHighlight = new THREE.DirectionalLight(0xffffff, 1.05);
+          topHighlight.position.set(-14, 38, 0);
+          this.scene.add(topHighlight);
         }
       }
 
@@ -2383,6 +2380,7 @@
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(width, height);
+        if (this._onAspectChange) this._onAspectChange(this.camera.aspect);
       }
 
       dispose() {
@@ -2410,19 +2408,56 @@
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.07;
         this.controls.minDistance = 8.0;
-        this.controls.maxDistance = 150.0;
+        this.controls.maxDistance = 280.0;
         this.controls.maxPolarAngle = Math.PI * 0.92;
-        this.controls.target.set(...CONFIG.CAM_DEFAULT.target);
 
         this.goalPos = null;
         this.goalTarget = null;
         this.isAutoRotating = false;
         this.interactionMode = 'rotate';
+        this._userMoved = false;
+
+        const initPose = this.getResponsiveDefaultPose(this.camera.aspect);
+        this.camera.position.copy(initPose.pos);
+        this.controls.target.copy(initPose.target);
+        this.controls.update();
 
         this.controls.addEventListener('start', () => {
           this.goalPos = null;
           this.goalTarget = null;
+          this._userMoved = true;
         });
+      }
+
+      getResponsiveDefaultPose(aspect = this.camera.aspect) {
+        if (aspect >= 1.15) {
+          return {
+            pos: new THREE.Vector3(...CONFIG.CAM_DEFAULT.pos),
+            target: new THREE.Vector3(...CONFIG.CAM_DEFAULT.target)
+          };
+        }
+        const target = new THREE.Vector3(0.6, -3.6, -5.0);
+        const dir = new THREE.Vector3(
+          CONFIG.CAM_DEFAULT.pos[0] - CONFIG.CAM_DEFAULT.target[0],
+          CONFIG.CAM_DEFAULT.pos[1] - CONFIG.CAM_DEFAULT.target[1],
+          CONFIG.CAM_DEFAULT.pos[2] - CONFIG.CAM_DEFAULT.target[2]
+        ).normalize();
+        const halfFovRad = THREE.MathUtils.degToRad(this.camera.fov * 0.5);
+        const dist = Math.max(66, 9.5 + 32.8 / (Math.max(0.15, aspect) * Math.tan(halfFovRad)));
+        return {
+          pos: target.clone().addScaledVector(dir, dist),
+          target
+        };
+      }
+
+      handleViewportResize(aspect) {
+        if (this._userMoved) return;
+        const pose = this.getResponsiveDefaultPose(aspect);
+        this.camera.position.copy(pose.pos);
+        this.controls.target.copy(pose.target);
+        this.goalPos = null;
+        this.goalTarget = null;
+        this.controls.update();
       }
 
       setInteractionMode(mode) {
@@ -2438,6 +2473,7 @@
       }
 
       zoomBy(factor) {
+        this._userMoved = true;
         const dir = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
         const newLen = THREE.MathUtils.clamp(dir.length() * factor, this.controls.minDistance, this.controls.maxDistance);
         dir.setLength(newLen);
@@ -2446,16 +2482,20 @@
       }
 
       focusOnPoint(targetVec, offsetArr = [24, 14, 14]) {
+        this._userMoved = true;
         this.goalTarget = targetVec.clone();
         this.goalPos = targetVec.clone().add(new THREE.Vector3(...offsetArr));
       }
 
       resetCamera() {
-        this.goalTarget = new THREE.Vector3(...CONFIG.CAM_DEFAULT.target);
-        this.goalPos = new THREE.Vector3(...CONFIG.CAM_DEFAULT.pos);
+        this._userMoved = false;
+        const pose = this.getResponsiveDefaultPose(this.camera.aspect);
+        this.goalTarget = pose.target;
+        this.goalPos = pose.pos;
       }
 
       setPresetView(presetName) {
+        this._userMoved = true;
         const p = presetName === 'atf' ? CONFIG.CAM_ATF : CONFIG.CAM_PLANETARY;
         this.goalTarget = new THREE.Vector3(...p.target);
         this.goalPos = new THREE.Vector3(...p.pos);
@@ -5058,6 +5098,7 @@
         this.group = new THREE.Group();
         this.circuits = {};
         this._buildPassages();
+        this._circuitEntries = Object.entries(this.circuits);
         this.tag(this.group, 'hydraulic_passages');
       }
 
@@ -5110,7 +5151,8 @@
         if (!this.group.visible) return;
         const a = state.actuators;
         const rpmScale = Math.max(0.2, state.engineRpm / 1600);
-        Object.entries(this.circuits).forEach(([key, c]) => {
+        for (let i = 0; i < this._circuitEntries.length; i++) {
+          const [key, c] = this._circuitEntries[i];
           const active = c.alwaysOn || Boolean(a[key]);
           c.mat.opacity = THREE.MathUtils.lerp(c.mat.opacity, active ? 0.94 : 0.16, 1 - Math.exp(-10 * dt));
           c.mat.emissiveIntensity = THREE.MathUtils.lerp(c.mat.emissiveIntensity, active ? 0.72 : 0.04, 1 - Math.exp(-10 * dt));
@@ -5119,7 +5161,7 @@
             c.phase = (c.phase + dt * 0.65 * rpmScale) % 1;
             c.dot.position.copy(c.curve.getPointAt(c.phase));
           }
-        });
+        }
       }
     }
 
@@ -5563,8 +5605,14 @@
           this.interactionMgr.update(dt);
           this.cameraCtrl.update(dt);
 
+          if (this.sceneMgr.scene.fog) {
+            const camDist = this.cameraCtrl.camera.position.distanceTo(this.cameraCtrl.controls.target);
+            this.sceneMgr.scene.fog.density = Math.min(0.0045, 0.29 / Math.max(64, camDist));
+          }
+
           this._uiAccum += dt;
-          if (this._uiAccum >= 0.08) {
+          const uiInterval = this.sceneMgr.isMobileGpu ? 0.14 : 0.08;
+          if (this._uiAccum >= uiInterval) {
             this._uiAccum = 0;
             this.onTelemetryTick();
           }
@@ -5637,14 +5685,26 @@
 
         this.tooltipEl = document.getElementById('hover-tooltip');
         this._downPos = { x: 0, y: 0 };
+        this._isPointerDown = false;
 
         const dom = this.sceneMgr.renderer.domElement;
         dom.addEventListener('pointerdown', (e) => {
+          this._isPointerDown = true;
           this._downPos = { x: e.clientX, y: e.clientY };
         });
         dom.addEventListener('pointermove', (e) => this._onPointerMove(e));
-        dom.addEventListener('pointerup', (e) => this._onPointerUp(e));
-        dom.addEventListener('pointerleave', () => this._hideTooltip());
+        dom.addEventListener('pointerup', (e) => {
+          this._isPointerDown = false;
+          this._onPointerUp(e);
+        });
+        dom.addEventListener('pointercancel', () => {
+          this._isPointerDown = false;
+          this._hideTooltip();
+        });
+        dom.addEventListener('pointerleave', () => {
+          this._isPointerDown = false;
+          this._hideTooltip();
+        });
       }
 
       registerGroup(id, groupObj) {
@@ -5727,6 +5787,7 @@
       }
 
       _onPointerMove(e) {
+        if (this._isPointerDown || e.pointerType === 'touch') return;
         const hitId = this._raycast(e.clientX, e.clientY);
         this.hoveredId = hitId;
         if (hitId && COMPONENT_CATALOG[hitId]) {
@@ -6781,6 +6842,7 @@
         try {
           this.sceneMgr = new SceneManager(container);
           this.cameraCtrl = new CameraController(this.sceneMgr.camera, this.sceneMgr.renderer.domElement);
+          this.sceneMgr._onAspectChange = (aspect) => this.cameraCtrl.handleViewportResize(aspect);
           const maxAniso = this.sceneMgr.renderer.capabilities.getMaxAnisotropy();
           this.builder = new GeometryFactory(maxAniso, this.sceneMgr.cutawayPlanes);
 
