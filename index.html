@@ -1917,8 +1917,8 @@
 
       // Axial Zone Centers (mm)
       FLEXPLATE_Z_MM: -318,
-      C0_Z_MM: -144,
-      B0_Z_MM: -116,
+      C0_Z_MM: -146,
+      B0_Z_MM: -146,
       C2_Z_MM: -60,
       B1_Z_MM: -68,
       C1_Z_MM: 12,
@@ -3123,6 +3123,7 @@
           this.impellerGroup,
           this.atfGroup
         );
+        this.setCutawayVisual('cutaway');
       }
 
       _buildFlexplate() {
@@ -3200,6 +3201,14 @@
           this.coverGroup.add(pivot);
         }
 
+        // Machined clutch engagement track on Front Cover inner wall (z = -305.9 mm)
+        const coverTrack = new THREE.Mesh(
+          this.builder.createAnnularCylinder(mm(85), mm(113), mm(0.8)),
+          this.builder.makeCuttable(m.hardenedGear.clone())
+        );
+        coverTrack.position.z = mm(-305.6);
+        this.coverGroup.add(coverTrack);
+
         // Crankshaft pilot nose protruding -Z
         const pilot = new THREE.Mesh(
           new THREE.CylinderGeometry(mm(16), mm(15), mm(16), 24).rotateX(Math.PI / 2),
@@ -3212,47 +3221,117 @@
 
       _buildLockupClutch() {
         const m = this.builder.materials;
-        const zLock = mm(-294);
 
-        // Annular steel piston
-        const piston = new THREE.Mesh(
-          this.builder.createAnnularCylinder(mm(24), mm(114), mm(4.5)),
-          this.builder.makeCuttable(m.machinedSteel.clone())
-        );
-        piston.position.z = zLock;
+        // 1. Stepped Hydraulic Lock-Up Clutch Piston (uncut 360°, clears Turbine torus at -295.5 mm)
+        const pistonPts = [
+          new THREE.Vector2(mm(26.5), mm(-293.0)),
+          new THREE.Vector2(mm(26.5), mm(-298.8)),
+          new THREE.Vector2(mm(46.0), mm(-298.8)),
+          new THREE.Vector2(mm(62.0), mm(-300.5)),
+          new THREE.Vector2(mm(114.0), mm(-300.5)),
+          new THREE.Vector2(mm(114.0), mm(-294.5)),
+          new THREE.Vector2(mm(111.5), mm(-294.5)),
+          new THREE.Vector2(mm(111.5), mm(-298.0)),
+          new THREE.Vector2(mm(63.0), mm(-298.0)),
+          new THREE.Vector2(mm(47.0), mm(-296.3)),
+          new THREE.Vector2(mm(29.5), mm(-296.3)),
+          new THREE.Vector2(mm(29.5), mm(-293.0)),
+          new THREE.Vector2(mm(26.5), mm(-293.0))
+        ];
+        const pistonGeom = new THREE.LatheGeometry(pistonPts, 48, 0, Math.PI * 2);
+        pistonGeom.rotateX(Math.PI / 2);
+        this.lockupPistonMat = m.machinedSteel.clone();
+        const piston = new THREE.Mesh(pistonGeom, this.lockupPistonMat);
         this.lockupGroup.add(piston);
 
-        // Inner & outer rubber piston seals
+        // Inner & Outer Hydraulic Pressure Seals (separates Apply vs Release chambers)
         const sealIn = new THREE.Mesh(
-          new THREE.TorusGeometry(mm(24.5), mm(1.6), 8, 32),
-          this.builder.makeCuttable(m.rubberSeal.clone())
+          new THREE.TorusGeometry(mm(26.4), mm(1.4), 8, 32),
+          m.rubberSeal.clone()
         );
-        sealIn.position.z = zLock;
+        sealIn.position.z = mm(-295.8);
         const sealOut = new THREE.Mesh(
-          new THREE.TorusGeometry(mm(113.5), mm(1.8), 8, 48),
-          this.builder.makeCuttable(m.rubberSeal.clone())
+          new THREE.TorusGeometry(mm(113.8), mm(1.6), 8, 48),
+          m.rubberSeal.clone()
         );
-        sealOut.position.z = zLock;
+        sealOut.position.z = mm(-297.2);
         this.lockupGroup.add(sealIn, sealOut);
 
-        // Friction lining ring facing Front Cover inner face (-306 mm)
+        // 2. Annular Composite Friction Lining Ring + 8 Copper Rivets facing Front Cover (-306.0 mm)
+        this.lockupLiningMat = m.frictionMat.clone();
         this.lockupLining = new THREE.Mesh(
-          this.builder.createAnnularCylinder(mm(86), mm(112), mm(2.6)),
-          this.builder.makeCuttable(m.frictionMat.clone())
+          this.builder.createAnnularCylinder(mm(86), mm(112), mm(2.0)),
+          this.lockupLiningMat
         );
-        this.lockupLining.position.z = zLock - mm(3.2);
+        this.lockupLining.position.z = mm(-301.5); // Front face at -302.5 mm (3.5 mm release gap)
         this.lockupGroup.add(this.lockupLining);
 
-        // 6 Torsion Damper Springs arranged tangentially around Z
-        const springGeom = new THREE.CylinderGeometry(mm(3.6), mm(3.6), mm(22), 12);
-        const springMat = this.builder.makeCuttable(m.statorAlum.clone());
+        const rivetGeom = new THREE.CylinderGeometry(mm(1.5), mm(1.5), mm(2.6), 8).rotateX(Math.PI / 2);
+        const rivetMat = m.bronzeBushing.clone();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI * 2) / 8;
+          const rv = new THREE.Mesh(rivetGeom, rivetMat);
+          rv.position.set(Math.cos(a) * mm(99), Math.sin(a) * mm(99), mm(-299.6));
+          this.lockupGroup.add(rv);
+        }
+
+        // 3. Torsional Damper Hub Flange (splined onto Turbine Hub) & Open Spring Retainer Cage
+        this.damperHubMat = m.hardenedGear.clone();
+        const damperHub = new THREE.Mesh(
+          this.builder.createAnnularCylinder(mm(24.0), mm(36.0), mm(6.5)),
+          this.damperHubMat
+        );
+        damperHub.position.z = mm(-290.5);
+        this.lockupGroup.add(damperHub);
+
+        // Damper Spring Drive Fingers (6 radial arms between tangential damper springs)
+        const armGeom = new THREE.BoxGeometry(mm(20), mm(6.5), mm(3.5));
+        const armMat = m.darkSteel.clone();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI * 2) / 6 + Math.PI / 6;
+          const arm = new THREE.Mesh(armGeom, armMat);
+          arm.position.set(Math.cos(a) * mm(44), Math.sin(a) * mm(44), mm(-291.5));
+          arm.rotation.z = a;
+          this.lockupGroup.add(arm);
+        }
+
+        // Damper Retainer Ring + 6 Drive Stop Pins coupling Piston to Damper Assembly
+        const cageRing = new THREE.Mesh(
+          this.builder.createAnnularCylinder(mm(51), mm(56.5), mm(3.2)),
+          m.darkSteel.clone()
+        );
+        cageRing.position.z = mm(-293.5);
+        this.lockupGroup.add(cageRing);
+
+        const pinGeom = new THREE.CylinderGeometry(mm(2.2), mm(2.2), mm(7.5), 10).rotateX(Math.PI / 2);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI * 2) / 6 + Math.PI / 6;
+          const pin = new THREE.Mesh(pinGeom, m.machinedSteel.clone());
+          pin.position.set(Math.cos(a) * mm(53.5), Math.sin(a) * mm(53.5), mm(-294.8));
+          this.lockupGroup.add(pin);
+        }
+
+        // 6 Tangential Coiled Torsion Damper Springs seated cleanly in inner recess (R = 44 mm, z = -291.5 mm)
+        this.damperSprings = [];
+        const springGeom = new THREE.CylinderGeometry(mm(3.4), mm(3.4), mm(17.5), 12);
+        const springCapGeom = new THREE.CylinderGeometry(mm(3.8), mm(3.8), mm(2.2), 10);
+        const springMat = m.statorAlum.clone();
+        const capMat = m.darkSteel.clone();
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI * 2) / 6;
+          const spWrap = new THREE.Group();
+          spWrap.position.set(Math.cos(a) * mm(44), Math.sin(a) * mm(44), mm(-291.5));
+          spWrap.rotation.z = a;
           const sp = new THREE.Mesh(springGeom, springMat);
-          sp.position.set(Math.cos(a) * mm(64), Math.sin(a) * mm(64), zLock + mm(5));
-          sp.rotation.z = a;
-          this.lockupGroup.add(sp);
+          const capTop = new THREE.Mesh(springCapGeom, capMat);
+          capTop.position.y = mm(8.4);
+          const capBot = new THREE.Mesh(springCapGeom, capMat);
+          capBot.position.y = mm(-8.4);
+          spWrap.add(sp, capTop, capBot);
+          this.lockupGroup.add(spWrap);
+          this.damperSprings.push(sp);
         }
+
         this.tag(this.lockupGroup, 'tc_lockup');
       }
 
@@ -3265,7 +3344,7 @@
         const rrCore = mm(10);
         const zBase = mm(-254);
 
-        // 1. Toroidal Turbine Outer Shell (Engine side -Z)
+        // 1. Toroidal Turbine Outer Shell (uncut 360°, translucent in cutaway so blades & ATF show clearly)
         const outerPts = [];
         for (let k = 0; k <= 20; k++) {
           const a = (k / 20) * Math.PI;
@@ -3278,9 +3357,10 @@
         outerPts.push(outerPts[0].clone());
         const shellGeom = new THREE.LatheGeometry(outerPts, 48, 0, Math.PI * 2);
         shellGeom.rotateX(Math.PI / 2);
-        this.turbineGroup.add(new THREE.Mesh(shellGeom, this.builder.makeCuttable(m.turbineMat.clone())));
+        this.turbineShellMat = m.turbineMat.clone();
+        this.turbineGroup.add(new THREE.Mesh(shellGeom, this.turbineShellMat));
 
-        // 2. Inner Core Guide Ring
+        // 2. Inner Core Guide Ring (uncut 360°)
         const corePts = [];
         for (let k = 0; k <= 14; k++) {
           const a = (k / 14) * Math.PI;
@@ -3293,9 +3373,9 @@
         corePts.push(corePts[0].clone());
         const coreGeom = new THREE.LatheGeometry(corePts, 40, 0, Math.PI * 2);
         coreGeom.rotateX(Math.PI / 2);
-        this.turbineGroup.add(new THREE.Mesh(coreGeom, this.builder.makeCuttable(m.turbineMat.clone())));
+        this.turbineGroup.add(new THREE.Mesh(coreGeom, m.turbineMat.clone()));
 
-        // 3. 30 True 3D Curved Turbine Blades (~90 deg curvature reversing outflow toward Stator)
+        // 3. 30 True 3D Curved Turbine Blades (uncut 360°)
         const bladeCount = DIMENSIONS.TC_BLADE_COUNT;
         const bladeGeom = this.builder.createToroidalBladeGeometry(
           (u, v) => {
@@ -3311,14 +3391,14 @@
           18,
           5
         );
-        const bladeMat = this.builder.makeCuttable(m.turbineMat.clone());
+        const bladeMat = m.turbineMat.clone();
         for (let i = 0; i < bladeCount; i++) {
           const blade = new THREE.Mesh(bladeGeom, bladeMat);
           blade.rotation.z = (i * Math.PI * 2) / bladeCount;
           this.turbineGroup.add(blade);
         }
 
-        // 4. Turbine Web Disc & Splined Hub (couples onto 28 mm Turbine Input Shaft)
+        // 4. Turbine Web Disc & Splined Hub (uncut 360°, couples onto 28 mm Turbine Input Shaft)
         const webPts = [
           new THREE.Vector2(mm(26), mm(-288)),
           new THREE.Vector2(mm(40), mm(-280)),
@@ -3328,13 +3408,13 @@
         ];
         const webGeom = new THREE.LatheGeometry(webPts, 36, 0, Math.PI * 2);
         webGeom.rotateX(Math.PI / 2);
-        this.turbineGroup.add(new THREE.Mesh(webGeom, this.builder.makeCuttable(m.machinedSteel.clone())));
+        this.turbineGroup.add(new THREE.Mesh(webGeom, m.machinedSteel.clone()));
 
         const hub = new THREE.Mesh(
-          this.builder.createAnnularCylinder(mm(14.3), mm(26.5), mm(28)),
+          this.builder.createAnnularCylinder(mm(14.3), mm(26.5), mm(32)),
           m.machinedSteel.clone()
         );
-        hub.position.z = mm(-276);
+        hub.position.z = mm(-278);
         this.turbineGroup.add(hub);
 
         this.tag(this.turbineGroup, 'tc_turbine');
@@ -3345,42 +3425,53 @@
         const zStator = mm(-247);
         this.spragMeshes = [];
 
-        // 1. Stator Outer Shroud (Ø128 mm exact -> R = 64 mm)
+        // 1. Slim Central Stator Outer Shroud Band (R = 61..64 mm, width 4.2 mm so all 16 curved airfoil blades stay clearly exposed!)
+        const shroudMat = m.bronzeBushing.clone();
+        shroudMat.color.setHex(0xd97706);
+        shroudMat.roughness = 0.28;
         const shroud = new THREE.Mesh(
-          this.builder.createAnnularCylinder(mm(59), mm(64), mm(15)),
-          this.builder.makeCuttable(m.statorAlum.clone())
+          this.builder.createAnnularCylinder(mm(61), mm(64), mm(4.2)),
+          shroudMat
         );
         shroud.position.z = zStator;
         this.statorGroup.add(shroud);
 
-        // 2. Stator Inner Hub Outer OWC Race (R = 35..41 mm)
+        // 2. Stator Inner Hub Outer OWC Race (contrasting dark anodized bronze-steel, R = 35..39.5 mm)
+        const raceMat = m.darkSteel.clone();
+        raceMat.color.setHex(0x645b52);
+        raceMat.roughness = 0.34;
         const outerRace = new THREE.Mesh(
-          this.builder.createAnnularCylinder(mm(35), mm(41), mm(15)),
-          this.builder.makeCuttable(m.statorAlum.clone())
+          this.builder.createAnnularCylinder(mm(35), mm(39.5), mm(15)),
+          raceMat
         );
         outerRace.position.z = zStator;
         this.statorGroup.add(outerRace);
 
-        // 3. 16 Curved Airfoil Reactor Blades between Turbine & Impeller
+        // 3. 16 High-Visibility Curved Airfoil Reactor Blades (uncut 360°, R = 39..62 mm)
         const statorBladeGeom = this.builder.createToroidalBladeGeometry(
           (u, v) => {
             const z = mm(-254) + mm(14) * u;
-            const r = mm(40.5) + mm(19) * v;
-            const phi = -0.16 * u + 0.36 * u * u;
+            const r = mm(39.2) + mm(22.8) * v;
+            const phi = -0.24 * u + 0.62 * u * u;
             return new THREE.Vector3(r * Math.cos(phi), r * Math.sin(phi), z);
           },
-          (u) => mm(1.3) + mm(2.6) * Math.sin(Math.PI * u),
-          14,
-          4
+          (u) => mm(1.6) + mm(3.0) * Math.sin(Math.PI * u),
+          16,
+          5
         );
-        const bladeMat = this.builder.makeCuttable(m.statorAlum.clone());
+        const bladeMat = m.statorAlum.clone();
+        bladeMat.color.setHex(0xfde047);
+        bladeMat.metalness = 0.56;
+        bladeMat.roughness = 0.24;
+        bladeMat.emissive.setHex(0x92400e);
+        bladeMat.emissiveIntensity = 0.18;
         for (let i = 0; i < 16; i++) {
           const blade = new THREE.Mesh(statorBladeGeom, bladeMat);
           blade.rotation.z = (i * Math.PI * 2) / 16;
           this.statorGroup.add(blade);
         }
 
-        // 4. Visible One-Way Sprag Clutch inside Stator Hub (R = 22..35 mm, mounts on Stator Support Sleeve OD 44 mm -> R=22 mm)
+        // 4. Visible One-Way Sprag Clutch inside Stator Hub (uncut 360°, R = 22..35 mm)
         const innerRace = new THREE.Mesh(
           this.builder.createAnnularCylinder(mm(22.2), mm(26.5), mm(15)),
           m.darkSteel.clone()
@@ -3389,7 +3480,7 @@
         this.statorGroup.add(innerRace);
 
         const spragGeom = new THREE.BoxGeometry(mm(6.5), mm(3.8), mm(12));
-        const spragMat = this.builder.makeCuttable(m.cutEdgeRed.clone());
+        const spragMat = m.cutEdgeRed.clone();
         for (let i = 0; i < 12; i++) {
           const a = (i * Math.PI * 2) / 12;
           const sprag = new THREE.Mesh(spragGeom, spragMat);
@@ -3413,7 +3504,7 @@
         const zBase = mm(-240);
         const outerR = mm(DIMENSIONS.TC_OD_MM / 2); // 130 mm
 
-        // 1. Brushed Silver Impeller Housing Bowl (gearbox side z = -255..-200 mm)
+        // 1. Brushed Silver Impeller Housing Bowl (uncut 360°, translucent in cutaway to reveal blades & ATF)
         const outerPts = [
           new THREE.Vector2(outerR - mm(5), mm(-255)),
           new THREE.Vector2(outerR - mm(5), mm(-248))
@@ -3434,16 +3525,16 @@
 
         const shellGeom = new THREE.LatheGeometry(outerPts, 52, 0, Math.PI * 2);
         shellGeom.rotateX(Math.PI / 2);
-        const pumpSilverMat = this.builder.makeCuttable(m.machinedSteel.clone());
+        const pumpSilverMat = m.machinedSteel.clone();
         pumpSilverMat.color.setHex(0xc4d0dc);
         pumpSilverMat.roughness = 0.24;
         this.impellerShellMat = pumpSilverMat;
         this.impellerGroup.add(new THREE.Mesh(shellGeom, pumpSilverMat));
 
-        // 2. Dual Concentric 30-Rib Stamped Vane-Tab Rings on Gearbox Bowl Face
-        const outerRibMat = this.builder.makeCuttable(m.machinedSteel.clone());
-        outerRibMat.color.setHex(0xdfe7ef);
+        // 2. Dual Concentric 30-Rib Stamped Vane-Tab Rings on Gearbox Bowl Face (uncut 360°)
         const addBowlRibRing = (alpha, count, radLen, tangWidth, thick) => {
+          const outerRibMat = m.machinedSteel.clone();
+          outerRibMat.color.setHex(0xdfe7ef);
           const rSurf = Rc + Math.cos(alpha) * (rrOut + mm(4));
           const zSurf = zBase + Math.sin(alpha) * (rzOut + mm(4));
           const dz = (rzOut + mm(4)) * Math.cos(alpha);
@@ -3468,15 +3559,15 @@
         addBowlRibRing(0.28 * Math.PI, 30, mm(8.5), mm(2.4), mm(2.2));
         addBowlRibRing(0.76 * Math.PI, 30, mm(7.5), mm(2.2), mm(2.0));
 
-        // 3. Stepped Bearing Thrust Shoulder Collar (z = -202..-195 mm)
+        // 3. Stepped Bearing Thrust Shoulder Collar (uncut 360°)
         const collar = new THREE.Mesh(
           this.builder.createAnnularCylinder(mm(27), mm(42), mm(7)),
-          this.builder.makeCuttable(m.machinedSteel.clone())
+          m.machinedSteel.clone()
         );
         collar.position.z = mm(-199);
         this.impellerGroup.add(collar);
 
-        // 4. Inner Core Guide Ring
+        // 4. Inner Core Guide Ring (uncut 360°)
         const corePts = [];
         for (let k = 0; k <= 14; k++) {
           const a = (k / 14) * Math.PI;
@@ -3489,9 +3580,9 @@
         corePts.push(corePts[0].clone());
         const coreGeom = new THREE.LatheGeometry(corePts, 40, 0, Math.PI * 2);
         coreGeom.rotateX(Math.PI / 2);
-        this.impellerGroup.add(new THREE.Mesh(coreGeom, this.builder.makeCuttable(m.impellerMat.clone())));
+        this.impellerGroup.add(new THREE.Mesh(coreGeom, m.impellerMat.clone()));
 
-        // 5. 30 True 3D Curved Impeller Pump Vanes
+        // 5. 30 True 3D Curved Impeller Pump Vanes (uncut 360°)
         const bladeCount = DIMENSIONS.TC_BLADE_COUNT;
         const bladeGeom = this.builder.createToroidalBladeGeometry(
           (u, v) => {
@@ -3507,7 +3598,7 @@
           18,
           5
         );
-        const bladeMat = this.builder.makeCuttable(m.impellerMat.clone());
+        const bladeMat = m.impellerMat.clone();
         for (let i = 0; i < bladeCount; i++) {
           const blade = new THREE.Mesh(bladeGeom, bladeMat);
           blade.rotation.z = (i * Math.PI * 2) / bladeCount;
@@ -3552,10 +3643,11 @@
       }
 
       _buildATFFlow() {
-        this.atfCount = 200;
-        const sphere = new THREE.SphereGeometry(mm(2.4), 8, 8);
-        const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        this.atfCount = 260;
+        const sphere = new THREE.SphereGeometry(mm(3.0), 8, 8);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
         this.atfInstanced = new THREE.InstancedMesh(sphere, mat, this.atfCount);
+        this.atfInstanced.frustumCulled = false;
         this.atfData = [];
         for (let i = 0; i < this.atfCount; i++) {
           this.atfData.push({
@@ -3565,35 +3657,63 @@
         }
         this.atfGroup.add(this.atfInstanced);
 
-        // 4 Streamline Toroidal Guide Loops inside { x < 0 && y > 0 } cutaway quadrant
+        // 8 Evenly Spaced Streamline Toroidal Guide Loops across full 360° converter torus
         const tubePts = [];
-        for (let s = 0; s <= 28; s++) {
-          const t = (s / 28) * Math.PI * 2;
+        for (let s = 0; s <= 32; s++) {
+          const t = (s / 32) * Math.PI * 2;
           tubePts.push(new THREE.Vector3(mm(76) + Math.cos(t) * mm(24), 0, mm(-247) - Math.sin(t) * mm(28)));
         }
         const curve = new THREE.CatmullRomCurve3(tubePts, true);
-        const tubeGeom = new THREE.TubeGeometry(curve, 36, mm(0.8), 6, true);
-        const arrowGeom = new THREE.ConeGeometry(mm(2.4), mm(6.2), 8);
+        const tubeGeom = new THREE.TubeGeometry(curve, 40, mm(1.25), 7, true);
+        const arrowGeom = new THREE.ConeGeometry(mm(3.4), mm(8.2), 10);
         this.streamMat = new THREE.MeshBasicMaterial({
-          color: 0x0ea5e9,
+          color: 0x22d3ee,
           transparent: true,
-          opacity: 0.54
+          opacity: 0.84,
+          depthWrite: false
         });
-        for (let k = 0; k < 4; k++) {
+        this.streamLoopsGroup = new THREE.Group();
+        for (let k = 0; k < 8; k++) {
           const loop = new THREE.Group();
           const tube = new THREE.Mesh(tubeGeom, this.streamMat);
           const arrowTop = new THREE.Mesh(arrowGeom, this.streamMat);
           arrowTop.position.set(mm(100), 0, mm(-247));
-          arrowTop.rotation.x = -Math.PI / 2; // Points toward -Z (Impeller -> Turbine)
+          arrowTop.rotation.x = -Math.PI / 2; // Impeller -> Turbine (-Z)
+          const arrowTurn = new THREE.Mesh(arrowGeom, this.streamMat);
+          arrowTurn.position.set(mm(76), 0, mm(-275));
+          arrowTurn.rotation.z = Math.PI / 2; // Turbine outer -> inner (-X)
           const arrowBot = new THREE.Mesh(arrowGeom, this.streamMat);
           arrowBot.position.set(mm(52), 0, mm(-247));
-          arrowBot.rotation.x = Math.PI / 2; // Points toward +Z (Turbine -> Reactor -> Impeller)
-          loop.add(tube, arrowTop, arrowBot);
-          loop.rotation.z = 0.62 * Math.PI + k * 0.08 * Math.PI;
-          this.atfGroup.add(loop);
+          arrowBot.rotation.x = Math.PI / 2; // Turbine -> Stator -> Impeller (+Z)
+          loop.add(tube, arrowTop, arrowTurn, arrowBot);
+          loop.rotation.z = (k * Math.PI * 2) / 8 + 0.25;
+          this.streamLoopsGroup.add(loop);
         }
+        this.atfGroup.add(this.streamLoopsGroup);
         this._dummy = new THREE.Object3D();
         this.tag(this.atfGroup, 'atf_fluid');
+      }
+
+      setCutawayVisual(mode) {
+        const isWire = mode === 'wireframe';
+        const isNormal = mode === 'normal';
+        const isTransp = mode === 'transparent';
+        const applyShell = (mat, op) => {
+          if (!mat) return;
+          if (isNormal || isWire) {
+            mat.transparent = false;
+            mat.opacity = 1.0;
+            mat.depthWrite = true;
+          } else {
+            mat.transparent = true;
+            mat.opacity = isTransp ? Math.min(op, 0.28) : op;
+            mat.depthWrite = false;
+          }
+          mat.needsUpdate = true;
+        };
+        applyShell(this.turbineShellMat, 0.32);
+        applyShell(this.impellerShellMat, 0.32);
+        applyShell(this.lockupPistonMat, 0.42);
       }
 
       setCutaway() {}
@@ -3613,9 +3733,27 @@
         this.impellerGroup.rotation.z = (this.impellerGroup.rotation.z + engOmega * dt) % TAU;
 
         this.turbineGroup.rotation.z = (this.turbineGroup.rotation.z + trbOmega * dt) % TAU;
+
+        // Authentic Lock-Up Clutch actuation: piston strokes -3.5 mm to clamp Front Cover (-306 mm)
         this.lockupGroup.rotation.z = this.turbineGroup.rotation.z;
-        const targetLockZ = state.tccEngaged ? mm(-6.5) : 0;
-        this.lockupGroup.position.z = THREE.MathUtils.lerp(this.lockupGroup.position.z, targetLockZ, 1 - Math.exp(-10 * rawDt));
+        const lockAlpha = 1 - Math.exp(-12 * rawDt);
+        const targetLockZ = state.tccEngaged ? mm(-3.5) : 0;
+        this.lockupGroup.position.z = THREE.MathUtils.lerp(this.lockupGroup.position.z, targetLockZ, lockAlpha);
+
+        const targetSpringScale = state.tccEngaged ? 0.84 : 1.0;
+        if (this.damperSprings) {
+          for (let i = 0; i < this.damperSprings.length; i++) {
+            this.damperSprings[i].scale.y = THREE.MathUtils.lerp(this.damperSprings[i].scale.y, targetSpringScale, lockAlpha);
+          }
+        }
+        if (this.lockupLiningMat) {
+          this.lockupLiningMat.emissive.setHex(state.tccEngaged ? 0x0ea5e9 : 0x000000);
+          this.lockupLiningMat.emissiveIntensity = state.tccEngaged ? 0.28 : 0;
+        }
+        if (this.damperHubMat) {
+          this.damperHubMat.emissive.setHex(state.tccEngaged ? 0x0ea5e9 : 0x000000);
+          this.damperHubMat.emissiveIntensity = state.tccEngaged ? 0.16 : 0;
+        }
 
         this.statorGroup.rotation.z = (this.statorGroup.rotation.z + stOmega * dt) % TAU;
 
@@ -3630,8 +3768,11 @@
 
         if (this.atfGroup.visible) {
           const flowDt = rawDt * state.simSpeed;
-          const vortexRate = state.tccEngaged ? 0.45 : (1.4 + state.tcMult * 1.9) * (0.65 + (state.engineRpm / 6000) * 0.9);
           const slipRatio = engOmega > 0.01 ? Math.max(0, (engOmega - trbOmega) / engOmega) : 0;
+          // In Lock-Up (0% slip), toroidal vortex stops completely and fluid rotates solidly with converter
+          const vortexRate = state.tccEngaged
+            ? 0
+            : (0.75 + slipRatio * 2.2 + (state.tcMult - 1) * 1.4) * (0.55 + (state.engineRpm / 6000) * 0.9);
           const R_maj = mm(76);
           const r_min_z = mm(28);
           const r_min_r = mm(24);
@@ -3639,7 +3780,7 @@
           for (let i = 0; i < this.atfCount; i++) {
             const p = this.atfData[i];
             p.u = (p.u + vortexRate * flowDt) % TAU;
-            let swirlOmega = (engOmega + trbOmega) * 0.5;
+            let swirlOmega = state.tccEngaged ? engOmega : (engOmega + trbOmega) * 0.5;
             if (!state.tccEngaged) {
               if (p.u >= 0.55 * Math.PI && p.u <= 1.02 * Math.PI) {
                 swirlOmega = engOmega * (0.4 - (0.25 + 1.15 * slipRatio));
@@ -3658,7 +3799,8 @@
             this.atfInstanced.setMatrixAt(i, this._dummy.matrix);
           }
           this.atfInstanced.instanceMatrix.needsUpdate = true;
-          this.streamMat.color.setHex(state.tcMult > 1.1 ? 0x38bdf8 : 0x0ea5e9);
+          this.streamLoopsGroup.visible = !state.tccEngaged;
+          this.streamMat.color.setHex(state.tcMult > 1.1 ? 0x67e8f9 : 0x22d3ee);
         }
       }
     }
@@ -3973,13 +4115,17 @@
           const pMesh = new THREE.Mesh(pGeom, planetMat.clone());
           pMesh.position.set(orbitR, 0, 0);
           pMesh.rotation.z = (Math.PI / teethPlanet) + phi * (teethSun / teethPlanet);
+          pMesh.userData.isPlanetGear = true;
+          pMesh.userData._fixedRadialMm = orbitR / DIMENSIONS.SCALE;
 
           const pin = new THREE.Mesh(pinGeom, this.builder.materials.machinedSteel.clone());
           pin.position.set(orbitR, 0, 0);
+          pin.userData.isPlanetPin = true;
 
           // Radial Needle Roller Bearing inside each planet gear
           const needleBrg = this.builder.createRadialNeedleBearingGroup(pinR + mm(0.2), borePlanetR - mm(0.15), width * 0.82, 12);
           needleBrg.position.set(orbitR, 0, 0);
+          needleBrg.traverse((nb) => { if (nb.isMesh) nb.userData.isPlanetPin = true; });
 
           mount.add(pMesh, pin, needleBrg);
           carrierGroup.add(mount);
@@ -3991,8 +4137,10 @@
         const spiderGeom = this.builder.createAnnularCylinder(carrierBoreR, plateOuterR, mm(4.2));
         const spiderFront = new THREE.Mesh(spiderGeom, this.builder.makeCuttable(this.builder.materials.darkSteel.clone()));
         spiderFront.position.z = -width * 0.56;
+        spiderFront.userData.isCarrierPart = true;
         const spiderRear = new THREE.Mesh(spiderGeom, this.builder.makeCuttable(this.builder.materials.darkSteel.clone()));
         spiderRear.position.z = width * 0.56;
+        spiderRear.userData.isCarrierPart = true;
         carrierGroup.add(spiderFront, spiderRear);
 
         const bridgeGeom = new THREE.BoxGeometry(mm(9), mm(9), width + mm(4));
@@ -4002,6 +4150,7 @@
           const bridge = new THREE.Mesh(bridgeGeom, bridgeMat);
           bridge.position.set(Math.cos(midPhi) * (orbitR + mm(2)), Math.sin(midPhi) * (orbitR + mm(2)), 0);
           bridge.rotation.z = midPhi;
+          bridge.userData.isCarrierPart = true;
           carrierGroup.add(bridge);
         }
 
@@ -4011,6 +4160,7 @@
             this.builder.materials.darkSteel.clone()
           );
           web.position.z = carrierWebSide === 'rear' ? width * 0.62 : -width * 0.62;
+          web.userData.isCarrierPart = true;
           carrierGroup.add(web);
         }
 
@@ -4287,6 +4437,7 @@
         this.builder = builder;
         this.tag = tagFn;
         this.group = new THREE.Group();
+        this.cutCapsGroups = [];
 
         this.c0Group = new THREE.Group();
         this.c2Group = new THREE.Group();
@@ -4299,10 +4450,50 @@
         this.group.add(this.c0Group, this.c2Group, this.c1Group);
       }
 
+      _addCutRectPair(parent, innerR, outerR, axialThick, mat, zLocal = 0) {
+        const span = Math.max(0.01, outerR - innerR);
+        const midR = (innerR + outerR) * 0.5;
+        const g = new THREE.Group();
+        g.position.z = zLocal;
+
+        const topGeo = new THREE.PlaneGeometry(axialThick, span);
+        const topMesh = new THREE.Mesh(topGeo, mat);
+        topMesh.rotation.y = -Math.PI / 2;
+        topMesh.position.set(0.002, midR, 0);
+
+        const sideGeo = new THREE.PlaneGeometry(span, axialThick);
+        const sideMesh = new THREE.Mesh(sideGeo, mat);
+        sideMesh.rotation.x = -Math.PI / 2;
+        sideMesh.position.set(-midR, -0.002, 0);
+
+        g.add(topMesh, sideMesh);
+        parent.add(g);
+        return g;
+      }
+
+      setCutCapsVisible(visible) {
+        for (let i = 0; i < this.cutCapsGroups.length; i++) {
+          this.cutCapsGroups[i].visible = Boolean(visible);
+        }
+      }
+
+      syncCutCaps() {
+        for (let i = 0; i < this.cutCapsGroups.length; i++) {
+          const cg = this.cutCapsGroups[i];
+          const pairs = cg.userData.trackCaps;
+          if (!pairs) continue;
+          for (let j = 0; j < pairs.length; j++) {
+            pairs[j].cap.position.z = pairs[j].trackObj.position.z;
+          }
+        }
+      }
+
       _createClutchAssembly({
         zCenterMm, drumODMm, drumWallMm, drumLenMm, hubODMm, hubIDMm,
         plateODMm, plateIDMm, frictionThickMm, steelThickMm, pairCount,
-        pistonThickMm, pistonDir = 1, drumLugCount = 12, hubSplineCount = 12
+        pistonThickMm, pistonDir = 1, drumLugCount = 12, hubSplineCount = 12,
+        pistonBaseOffsetMm = 5.5, packGapMm = 6.5, pitchGapMm = 0.55,
+        backingThickMm = 3.2, snapOffsetMm = 3.6, hubMarginMm = 8.0
       }) {
         const m = this.builder.materials;
         const zCenter = mm(zCenterMm);
@@ -4314,6 +4505,10 @@
         drumGroup.position.z = zCenter;
         const hubGroup = new THREE.Group();
         hubGroup.position.z = zCenter;
+        const cutCapsGroup = new THREE.Group();
+        cutCapsGroup.position.z = zCenter;
+        cutCapsGroup.userData.trackCaps = [];
+        this.cutCapsGroups.push(cutCapsGroup);
 
         const drumExplode = [];
         const hubExplode = [];
@@ -4324,8 +4519,8 @@
           new THREE.Vector2(drumR, -halfLen * pistonDir),
           new THREE.Vector2(drumR, halfLen * pistonDir),
           new THREE.Vector2(drumInR, halfLen * pistonDir),
-          new THREE.Vector2(drumInR, -halfLen * pistonDir + mm(4.5) * pistonDir),
-          new THREE.Vector2(mm(hubIDMm / 2 + 1), -halfLen * pistonDir + mm(4.5) * pistonDir),
+          new THREE.Vector2(drumInR, -halfLen * pistonDir + mm(4.0) * pistonDir),
+          new THREE.Vector2(mm(hubIDMm / 2 + 1), -halfLen * pistonDir + mm(4.0) * pistonDir),
           new THREE.Vector2(mm(hubIDMm / 2 + 1), -halfLen * pistonDir)
         ];
         if (pistonDir < 0) drumPts.reverse();
@@ -4334,19 +4529,38 @@
         const drumShell = new THREE.Mesh(drumGeom, this.builder.makeCuttable(m.darkSteel.clone()));
         drumGroup.add(drumShell);
 
+        // Solid cross-section caps for Drum shell on stationary cutaway planes
+        const drumCutShape = new THREE.Shape();
+        drumPts.forEach((pt, idx) => {
+          if (idx === 0) drumCutShape.moveTo(pt.y, pt.x);
+          else drumCutShape.lineTo(pt.y, pt.x);
+        });
+        const drumCutGeom = new THREE.ShapeGeometry(drumCutShape);
+        const drumCutMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.36, side: THREE.DoubleSide });
+        const drumTopCap = new THREE.Mesh(drumCutGeom, drumCutMat);
+        drumTopCap.rotation.y = -Math.PI / 2;
+        drumTopCap.position.x = 0.002;
+        const drumSideCap = new THREE.Mesh(drumCutGeom, drumCutMat);
+        drumSideCap.rotation.y = -Math.PI / 2;
+        drumSideCap.rotation.z = Math.PI / 2;
+        drumSideCap.position.y = -0.002;
+        cutCapsGroup.add(drumTopCap, drumSideCap);
+
         // Matched Internal Drum Spline Keyways positioned cleanly between the 12 steel plate lugs
         const lugRailGeom = new THREE.BoxGeometry(mm(2.0), mm(2.2), mm(drumLenMm * 0.60));
         const lugRailMat = this.builder.makeCuttable(m.machinedSteel.clone());
         for (let i = 0; i < drumLugCount; i++) {
           const a = ((i + 0.5) * Math.PI * 2) / drumLugCount;
           const rail = new THREE.Mesh(lugRailGeom, lugRailMat);
-          rail.position.set(Math.cos(a) * (drumInR - mm(0.8)), Math.sin(a) * (drumInR - mm(0.8)), mm(3.5 * pistonDir));
+          rail.position.set(Math.cos(a) * (drumInR - mm(0.8)), Math.sin(a) * (drumInR - mm(0.8)), mm(3.0 * pistonDir));
           rail.rotation.z = a;
+          rail.userData.isClutchRail = true;
+          rail.userData._fixedRadialMm = (drumInR - mm(0.8)) / DIMENSIONS.SCALE;
           drumGroup.add(rail);
         }
 
         // 2. Annular Hydraulic Piston + Inner & Outer Rubber O-ring Seals
-        const zPistonBase = mm((-drumLenMm / 2 + 5.5 + pistonThickMm / 2) * pistonDir);
+        const zPistonBase = mm((-drumLenMm / 2 + pistonBaseOffsetMm + pistonThickMm / 2) * pistonDir);
         const pistonGroup = new THREE.Group();
         pistonGroup.position.z = zPistonBase;
         const pistonMesh = new THREE.Mesh(
@@ -4365,8 +4579,12 @@
         drumGroup.add(pistonGroup);
         drumExplode.push({ obj: pistonGroup, baseZ: zPistonBase, dz: mm(-18 * pistonDir) });
 
+        const pistonCapMat = new THREE.MeshStandardMaterial({ color: 0xa1b0c2, metalness: 0.72, roughness: 0.30, side: THREE.DoubleSide });
+        const pistonCap = this._addCutRectPair(cutCapsGroup, mm(hubIDMm / 2 + 2.5), mm(plateODMm / 2 - 1), mm(pistonThickMm), pistonCapMat, zPistonBase);
+        cutCapsGroup.userData.trackCaps.push({ cap: pistonCap, trackObj: pistonGroup });
+
         // 3. 8 Clean Return Coil Springs + Spring Retainer Plate
-        const zRetainer = zPistonBase + mm((pistonThickMm * 0.5 + 3.5) * pistonDir);
+        const zRetainer = zPistonBase + mm((pistonThickMm * 0.5 + 3.0) * pistonDir);
         const springPackGroup = new THREE.Group();
         springPackGroup.position.z = zRetainer;
         const retainerMesh = new THREE.Mesh(
@@ -4385,7 +4603,7 @@
         drumGroup.add(springPackGroup);
         drumExplode.push({ obj: springPackGroup, baseZ: zRetainer, dz: mm(-9 * pistonDir) });
 
-        // 4. Alternating Steel Separator Plates (on Drum) & Friction Plates (on Hub)
+        // 4. Alternating Steel Separator Plates (on Drum) & Friction Plates (on Hub) + Solid Cut Section Caps
         const steelGeom = this.builder.createClutchPlateGeometry(
           mm(plateIDMm / 2), mm(plateODMm / 2), mm(steelThickMm), drumLugCount, true
         );
@@ -4393,8 +4611,11 @@
           mm(plateIDMm / 2), mm(plateODMm / 2), mm(frictionThickMm), hubSplineCount, false
         );
 
-        const packStartZ = zPistonBase + mm((pistonThickMm * 0.5 + 6.5) * pistonDir);
-        const pitchMm = steelThickMm + frictionThickMm + 0.55;
+        const steelCapMat = new THREE.MeshStandardMaterial({ color: 0xdce4ee, metalness: 0.78, roughness: 0.24, side: THREE.DoubleSide });
+        const fricCapMat = new THREE.MeshStandardMaterial({ color: 0xa4521c, metalness: 0.16, roughness: 0.76, side: THREE.DoubleSide });
+
+        const packStartZ = zPistonBase + mm((pistonThickMm * 0.5 + packGapMm) * pistonDir);
+        const pitchMm = steelThickMm + frictionThickMm + pitchGapMm;
         const steelPlates = [];
         const frictionPlates = [];
 
@@ -4403,30 +4624,68 @@
           const sPlate = new THREE.Mesh(steelGeom, this.builder.makeCuttable(m.machinedSteel.clone()));
           sPlate.position.z = zSteel;
           sPlate.userData.baseZ = zSteel;
+          sPlate.userData.isSteelPlate = true;
+          sPlate.userData._fixedRadialMm = (plateIDMm + (plateODMm - plateIDMm) * 0.62) * 0.5;
           drumGroup.add(sPlate);
           steelPlates.push(sPlate);
           drumExplode.push({ obj: sPlate, baseZ: zSteel, dz: mm((6 + i * 5) * pistonDir) });
 
-          const zFric = zSteel + mm((steelThickMm * 0.5 + frictionThickMm * 0.5 + 0.25) * pistonDir);
+          const sCap = this._addCutRectPair(
+            cutCapsGroup,
+            mm(plateIDMm / 2 + 1.5),
+            mm(plateODMm / 2 - 2.4),
+            mm(steelThickMm),
+            steelCapMat,
+            zSteel
+          );
+          sPlate.userData.cutCap = sCap;
+          cutCapsGroup.userData.trackCaps.push({ cap: sCap, trackObj: sPlate });
+
+          const zFric = zSteel + mm((steelThickMm * 0.5 + frictionThickMm * 0.5 + pitchGapMm * 0.45) * pistonDir);
           const fPlate = new THREE.Mesh(frictionGeom, this.builder.makeCuttable(m.frictionMat.clone()));
           fPlate.position.z = zFric;
           fPlate.userData.baseZ = zFric;
+          fPlate.userData.isFrictionPlate = true;
+          fPlate.userData._fixedRadialMm = (plateIDMm + (plateODMm - plateIDMm) * 0.42) * 0.5;
           hubGroup.add(fPlate);
           frictionPlates.push(fPlate);
           hubExplode.push({ obj: fPlate, baseZ: zFric, dz: mm((8.5 + i * 5) * pistonDir) });
+
+          const fCap = this._addCutRectPair(
+            cutCapsGroup,
+            mm(plateIDMm / 2 + 2.4),
+            mm(plateODMm / 2 - 2.0),
+            mm(frictionThickMm),
+            fricCapMat,
+            zFric
+          );
+          fPlate.userData.cutCap = fCap;
+          cutCapsGroup.userData.trackCaps.push({ cap: fCap, trackObj: fPlate });
         }
 
         // 5. Thick Backing/Apply Plate & Segmented Snap Ring inside Drum
-        const zBacking = packStartZ + mm((pairCount * pitchMm + 1.5) * pistonDir);
+        const zBacking = packStartZ + mm((pairCount * pitchMm + 0.8) * pistonDir);
         const backingPlate = new THREE.Mesh(
-          this.builder.createClutchPlateGeometry(mm(plateIDMm / 2), mm(plateODMm / 2), mm(3.2), drumLugCount, true),
+          this.builder.createClutchPlateGeometry(mm(plateIDMm / 2), mm(plateODMm / 2), mm(backingThickMm), drumLugCount, true),
           this.builder.makeCuttable(m.darkSteel.clone())
         );
         backingPlate.position.z = zBacking;
+        backingPlate.userData.isSteelPlate = true;
+        backingPlate.userData._fixedRadialMm = (plateIDMm + (plateODMm - plateIDMm) * 0.62) * 0.5;
         drumGroup.add(backingPlate);
         drumExplode.push({ obj: backingPlate, baseZ: zBacking, dz: mm((10 + pairCount * 5) * pistonDir) });
 
-        const zSnap = zBacking + mm(3.6 * pistonDir);
+        const backCap = this._addCutRectPair(
+          cutCapsGroup,
+          mm(plateIDMm / 2 + 1.5),
+          mm(plateODMm / 2 - 2.4),
+          mm(backingThickMm),
+          drumCutMat,
+          zBacking
+        );
+        cutCapsGroup.userData.trackCaps.push({ cap: backCap, trackObj: backingPlate });
+
+        const zSnap = zBacking + mm(snapOffsetMm * pistonDir);
         const snapRing = new THREE.Mesh(
           this.builder.createSnapRingGeometry(mm(plateODMm / 2 - 2), drumInR + mm(0.8), mm(2.0)),
           this.builder.makeCuttable(m.springSteel.clone())
@@ -4436,12 +4695,23 @@
         drumExplode.push({ obj: snapRing, baseZ: zSnap, dz: mm((16 + pairCount * 5) * pistonDir) });
 
         // 6. Inner Splined Clutch Hub (independent rotating body carrying Friction Plates)
+        const hubLenMm = pairCount * pitchMm + hubMarginMm;
+        const zHub = packStartZ + mm((pairCount * pitchMm * 0.45) * pistonDir);
         const hubMesh = new THREE.Mesh(
-          this.builder.createSplinedShaftGeometry(mm(plateIDMm / 2), mm(pairCount * pitchMm + 8), hubSplineCount, mm(hubIDMm / 2)),
+          this.builder.createSplinedShaftGeometry(mm(plateIDMm / 2), mm(hubLenMm), hubSplineCount, mm(hubIDMm / 2)),
           this.builder.makeCuttable(m.hardenedGear.clone())
         );
-        hubMesh.position.z = packStartZ + mm((pairCount * pitchMm * 0.45) * pistonDir);
+        hubMesh.position.z = zHub;
         hubGroup.add(hubMesh);
+
+        this._addCutRectPair(
+          cutCapsGroup,
+          mm(hubIDMm / 2),
+          mm(plateIDMm / 2 - 1.5),
+          mm(hubLenMm),
+          pistonCapMat,
+          zHub
+        );
 
         drumGroup.userData.explodeItems = drumExplode;
         hubGroup.userData.explodeItems = hubExplode;
@@ -4449,7 +4719,10 @@
         return {
           drumGroup,
           hubGroup,
+          cutCapsGroup,
           pistonGroup,
+          pistonCap,
+          fricCapMat,
           zPistonBase,
           steelPlates,
           frictionPlates,
@@ -4458,23 +4731,29 @@
       }
 
       _buildC0() {
-        // C0 Overdrive Direct Clutch (z = -144 mm): locks OD Carrier (Drum) to OD Sun (Hub)
+        // C0 Overdrive Direct Clutch (z = -146 mm, compact inside Z = -158.5..-133.5 mm clear of OD Planetary!)
         this.c0 = this._createClutchAssembly({
-          zCenterMm: DIMENSIONS.C0_Z_MM, // -144 mm
-          drumODMm: 126,
-          drumWallMm: 4.5,
-          drumLenMm: 30,
-          hubODMm: 62,
+          zCenterMm: DIMENSIONS.C0_Z_MM, // -146 mm
+          drumODMm: 114,
+          drumWallMm: 4.0,
+          drumLenMm: 25,
+          hubODMm: 68,
           hubIDMm: 30,
-          plateODMm: 106,
-          plateIDMm: 72,
-          frictionThickMm: 1.8,
-          steelThickMm: 1.5,
-          pairCount: 4,
-          pistonThickMm: 7.5,
-          pistonDir: 1
+          plateODMm: 98,
+          plateIDMm: 68,
+          frictionThickMm: 1.6,
+          steelThickMm: 1.3,
+          pairCount: 3,
+          pistonThickMm: 5.0,
+          pistonDir: 1,
+          pistonBaseOffsetMm: 3.5,
+          packGapMm: 3.5,
+          pitchGapMm: 0.45,
+          backingThickMm: 2.4,
+          snapOffsetMm: 2.2,
+          hubMarginMm: 4.0
         });
-        this.c0Group.add(this.c0.drumGroup, this.c0.hubGroup);
+        this.c0Group.add(this.c0.drumGroup, this.c0.hubGroup, this.c0.cutCapsGroup);
         this.tag(this.c0Group, 'clutch_c0_b0');
       }
 
@@ -4497,14 +4776,12 @@
           pistonDir: 1
         });
 
-        // Reaction Sun Shell attached to C2 Drum:
-        // Steps radially outward to OD 182 mm (clear around C1's 170 mm drum), runs to z = +111 mm,
-        // and steps inward between Front & Rear Simpson sets to spline onto Common Sun Gear!
+        // Reaction Sun Shell attached to C2 Drum
         const shellPts = [
-          new THREE.Vector2(mm(78), mm(-18)), // Joins C2 drum at z = -78 mm
+          new THREE.Vector2(mm(78), mm(-18)),
           new THREE.Vector2(mm(91), mm(-18)),
-          new THREE.Vector2(mm(91), mm(171)), // z = +111 mm (Common Sun center!)
-          new THREE.Vector2(mm(41), mm(171)), // Steps inward cleanly between Front (+78) & Rear (+144) sets
+          new THREE.Vector2(mm(91), mm(171)),
+          new THREE.Vector2(mm(41), mm(171)),
           new THREE.Vector2(mm(41), mm(166)),
           new THREE.Vector2(mm(87), mm(166)),
           new THREE.Vector2(mm(87), mm(-14)),
@@ -4516,14 +4793,30 @@
         const sunShellMesh = new THREE.Mesh(sunShellGeom, this.builder.makeCuttable(m.darkSteel.clone()));
         this.c2.drumGroup.add(sunShellMesh);
 
-        this.c2Group.add(this.c2.drumGroup, this.c2.hubGroup);
+        // Solid cross-section caps for Reaction Sun Shell
+        const shellCutShape = new THREE.Shape();
+        shellPts.forEach((pt, idx) => {
+          if (idx === 0) shellCutShape.moveTo(pt.y, pt.x);
+          else shellCutShape.lineTo(pt.y, pt.x);
+        });
+        const shellCutGeom = new THREE.ShapeGeometry(shellCutShape);
+        const shellCutMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.36, side: THREE.DoubleSide });
+        const sTop = new THREE.Mesh(shellCutGeom, shellCutMat);
+        sTop.rotation.y = -Math.PI / 2;
+        sTop.position.x = 0.002;
+        const sSide = new THREE.Mesh(shellCutGeom, shellCutMat);
+        sSide.rotation.y = -Math.PI / 2;
+        sSide.rotation.z = Math.PI / 2;
+        sSide.position.y = -0.002;
+        this.c2.cutCapsGroup.add(sTop, sSide);
+
+        this.c2Group.add(this.c2.drumGroup, this.c2.hubGroup, this.c2.cutCapsGroup);
         this.tag(this.c2Group, 'clutch_c2');
       }
 
       _buildC1() {
         const m = this.builder.materials;
         // C1 Forward Clutch (z = +12 mm, exact reference spec):
-        // Drum Ø170 mm on Intermediate Shaft; Hub Ø105 mm coupled to Front Ring Gear; 5×1.8 mm friction + 5×1.5 mm steel
         this.c1 = this._createClutchAssembly({
           zCenterMm: DIMENSIONS.C1_Z_MM, // +12 mm
           drumODMm: DIMENSIONS.CLUTCH_DRUM_MAX_OD_MM, // 170 mm
@@ -4545,10 +4838,13 @@
           this.builder.createAnnularCylinder(mm(52), mm(74), mm(20)),
           this.builder.makeCuttable(m.ringGearMat.clone())
         );
-        c1OutFlange.position.z = mm(38); // +12 + 38 = +50 mm meeting Front Ring at +60 mm
+        c1OutFlange.position.z = mm(38);
         this.c1.hubGroup.add(c1OutFlange);
 
-        this.c1Group.add(this.c1.drumGroup, this.c1.hubGroup);
+        const flangeCapMat = new THREE.MeshStandardMaterial({ color: 0x7a899e, metalness: 0.72, roughness: 0.30, side: THREE.DoubleSide });
+        this._addCutRectPair(this.c1.cutCapsGroup, mm(52), mm(74), mm(20), flangeCapMat, mm(38));
+
+        this.c1Group.add(this.c1.drumGroup, this.c1.hubGroup, this.c1.cutCapsGroup);
         this.tag(this.c1Group, 'clutch_c1');
       }
 
@@ -4556,17 +4852,24 @@
         if (isExploded) return;
         const stroke = engaged ? mm(2.2) * asm.pistonDir : 0;
         asm.pistonGroup.position.z = THREE.MathUtils.lerp(asm.pistonGroup.position.z, asm.zPistonBase + stroke, alpha);
+        if (asm.pistonCap) asm.pistonCap.position.z = asm.pistonGroup.position.z;
         const count = Math.max(1, asm.steelPlates.length);
         asm.steelPlates.forEach((pl, i) => {
           const comp = (1 - i / count) * 0.55;
           pl.position.z = THREE.MathUtils.lerp(pl.position.z, pl.userData.baseZ + stroke * comp, alpha);
+          if (pl.userData.cutCap) pl.userData.cutCap.position.z = pl.position.z;
         });
         asm.frictionPlates.forEach((pl, i) => {
           const comp = (1 - (i + 0.5) / count) * 0.50;
           pl.position.z = THREE.MathUtils.lerp(pl.position.z, pl.userData.baseZ + stroke * comp, alpha);
+          if (pl.userData.cutCap) pl.userData.cutCap.position.z = pl.position.z;
           pl.material.emissive.setHex(engaged ? 0x059669 : 0x000000);
           pl.material.emissiveIntensity = engaged ? 0.22 : 0;
         });
+        if (asm.fricCapMat) {
+          asm.fricCapMat.emissive.setHex(engaged ? 0x059669 : 0x000000);
+          asm.fricCapMat.emissiveIntensity = engaged ? 0.22 : 0;
+        }
       }
 
       updateActuators(state, dt, isExploded = false, rotDt = dt) {
@@ -4616,23 +4919,47 @@
       }
 
       _buildB0() {
-        // B0 Overdrive Brake (z = -116 mm): stationary Steel Plates keyed to casing; Friction Hub on OD Sun
+        const m = this.builder.materials;
+        // B0 Overdrive Brake (z = -146 mm, concentrically outside C0, completely clear of OD Planetary at -118 mm!)
         this.b0 = this.clutchPackMod._createClutchAssembly({
-          zCenterMm: DIMENSIONS.B0_Z_MM, // -116 mm
+          zCenterMm: DIMENSIONS.B0_Z_MM, // -146 mm
           drumODMm: 162,
-          drumWallMm: 5.0,
-          drumLenMm: 32,
-          hubODMm: 108,
-          hubIDMm: 62,
-          plateODMm: 142,
-          plateIDMm: 108,
-          frictionThickMm: 1.8,
-          steelThickMm: 1.5,
-          pairCount: 4,
-          pistonThickMm: 8.0,
-          pistonDir: -1
+          drumWallMm: 4.5,
+          drumLenMm: 25,
+          hubODMm: 122,
+          hubIDMm: 117,
+          plateODMm: 148,
+          plateIDMm: 122,
+          frictionThickMm: 1.6,
+          steelThickMm: 1.3,
+          pairCount: 3,
+          pistonThickMm: 5.0,
+          pistonDir: -1,
+          pistonBaseOffsetMm: 3.5,
+          packGapMm: 3.5,
+          pitchGapMm: 0.45,
+          backingThickMm: 2.4,
+          snapOffsetMm: 2.2,
+          hubMarginMm: 4.0
         });
-        this.b0Group.add(this.b0.drumGroup, this.b0.hubGroup);
+
+        // Hub connecting flange at z = -133 mm (local +13 mm) bridging from B0 Hub (R = 61 mm) inward to OD Sun sleeve (R = 15 mm)
+        const b0SunWeb = new THREE.Mesh(
+          this.builder.createAnnularCylinder(mm(15), mm(61), mm(2.6)),
+          this.builder.makeCuttable(m.hardenedGear.clone())
+        );
+        b0SunWeb.position.z = mm(13);
+        const b0SunSleeve = new THREE.Mesh(
+          this.builder.createAnnularCylinder(mm(15), mm(17.2), mm(8.0)),
+          m.hardenedGear.clone()
+        );
+        b0SunSleeve.position.z = mm(16);
+        this.b0.hubGroup.add(b0SunWeb, b0SunSleeve);
+
+        const webCapMat = new THREE.MeshStandardMaterial({ color: 0xa1b0c2, metalness: 0.72, roughness: 0.30, side: THREE.DoubleSide });
+        this.clutchPackMod._addCutRectPair(this.b0.cutCapsGroup, mm(15), mm(61), mm(2.6), webCapMat, mm(13));
+
+        this.b0Group.add(this.b0.drumGroup, this.b0.hubGroup, this.b0.cutCapsGroup);
         this.tag(this.b0Group, 'clutch_c0_b0');
       }
 
@@ -4714,7 +5041,7 @@
           pistonDir: -1
         });
 
-        this.b2f1Group.add(this.f1Group, this.b2.drumGroup, this.b2.hubGroup);
+        this.b2f1Group.add(this.f1Group, this.b2.drumGroup, this.b2.hubGroup, this.b2.cutCapsGroup);
         this.tag(this.b2f1Group, 'brake_b2_f1');
       }
 
@@ -5089,6 +5416,7 @@
             c.material.transparent = opacity < 0.99;
             c.material.opacity = opacity;
             c.material.depthWrite = opacity >= 0.99;
+            c.material.needsUpdate = true;
           }
         });
       }
@@ -5118,6 +5446,7 @@
           emissiveIntensity: alwaysOn ? 0.55 : 0.05,
           transparent: true,
           opacity: alwaysOn ? 0.92 : 0.28,
+          depthWrite: false,
           roughness: 0.35,
           metalness: 0.15
         });
@@ -5140,8 +5469,8 @@
 
         // Actuated Control Galleries (Valve Body -> Each Clutch/Brake/TCC)
         this._addCircuit('TCC',  0x38bdf8, [[-14, -108, -110], [-18, -76, -168], [-16, -24, -220], [-12, -24, -290]], 2.2);
-        this._addCircuit('C0',   0x10b981, [[-8,  -108, -92],  [-10, -76, -144], [-10, -45, -156]], 2.2);
-        this._addCircuit('B0',   0xef4444, [[8,   -108, -82],  [12,  -86, -104], [14,  -68, -104]], 2.2);
+        this._addCircuit('C0',   0x10b981, [[-8,  -108, -92],  [-10, -76, -144], [-10, -45, -150]], 2.2);
+        this._addCircuit('B0',   0xef4444, [[8,   -108, -82],  [12,  -86, -118], [14,  -68, -146]], 2.2);
         this._addCircuit('C2',   0x10b981, [[-12, -108, -48],  [-14, -76, -66],  [-14, -46, -74]], 2.2);
         this._addCircuit('B1',   0xef4444, [[-2,  -112, -68],  [-2,  -104, -68], [-2,  -98, -68]], 2.4);
         this._addCircuit('C1',   0x10b981, [[-16, -108, 8],    [-18, -78, 2],    [-18, -48, -2]], 2.2);
@@ -5717,12 +6046,40 @@
         if (!this.componentGroups.has(id)) this.componentGroups.set(id, []);
         this.componentGroups.get(id).push(groupObj);
         groupObj.userData.basePosition = groupObj.position.clone();
+        groupObj.updateWorldMatrix(true, true);
+        const tmpBox = new THREE.Box3();
         groupObj.traverse((c) => {
           c.userData.componentId = id;
-          if (c.isMesh && c.material && !c.material.userData._origSaved) {
-            c.material.userData._origColor = c.material.color ? c.material.color.getHex() : 0xffffff;
-            c.material.userData._origEmissive = c.material.emissive ? c.material.emissive.getHex() : 0x000000;
-            c.material.userData._origSaved = true;
+          if (c.isMesh && c.material) {
+            if (c.userData._origRenderOrder === undefined) {
+              c.userData._origRenderOrder = c.renderOrder || 0;
+            }
+            if (!c.material.userData._origSaved) {
+              c.material.userData._origColor = c.material.color ? c.material.color.getHex() : 0xffffff;
+              c.material.userData._origEmissive = c.material.emissive ? c.material.emissive.getHex() : 0x000000;
+              c.material.userData._origEmissiveIntensity = c.material.emissiveIntensity !== undefined ? c.material.emissiveIntensity : 0;
+              c.material.userData._origTransparent = Boolean(c.material.transparent);
+              c.material.userData._origOpacity = c.material.opacity !== undefined ? c.material.opacity : 1.0;
+              c.material.userData._origDepthWrite = c.material.depthWrite !== undefined ? c.material.depthWrite : true;
+              c.material.userData._origSide = c.material.side !== undefined ? c.material.side : THREE.FrontSide;
+              c.material.userData._origSaved = true;
+            }
+            if (c.userData._fixedRadialMm !== undefined) {
+              c.userData._radialMm = c.userData._fixedRadialMm;
+            } else if (c.geometry && c.userData._radialMm === undefined) {
+              if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+              if (c.geometry.boundingBox) {
+                tmpBox.copy(c.geometry.boundingBox).applyMatrix4(c.matrixWorld);
+                const cx = (tmpBox.min.x + tmpBox.max.x) * 0.5;
+                const cy = (tmpBox.min.y + tmpBox.max.y) * 0.5;
+                const hw = (tmpBox.max.x - tmpBox.min.x) * 0.5;
+                const hh = (tmpBox.max.y - tmpBox.min.y) * 0.5;
+                const rCenterMm = Math.hypot(cx, cy) / DIMENSIONS.SCALE;
+                const halfMaxMm = Math.max(hw, hh) / DIMENSIONS.SCALE;
+                const halfMinMm = Math.min(hw, hh) / DIMENSIONS.SCALE;
+                c.userData._radialMm = rCenterMm < 6 ? halfMaxMm : rCenterMm + halfMinMm * 0.45;
+              }
+            }
           }
         });
       }
@@ -5778,18 +6135,20 @@
         if (validHits.length === 0) return null;
 
         const isOuterShellId = (cid) => cid === 'main_housing' || cid === 'tc_cover';
-        const first = validHits[0];
-        const firstMat = first.hit.object.material;
-        const canSeeThroughFirst =
-          this.viewMode === 'wireframe' ||
-          (firstMat && firstMat.transparent && firstMat.opacity < 0.96);
+        const isPassThrough = (v) => {
+          if (v.cid === 'atf_fluid') return true;
+          const mat = v.hit.object.material;
+          if (this.viewMode === 'wireframe') return isOuterShellId(v.cid);
+          if (isOuterShellId(v.cid) && mat && mat.transparent && mat.opacity < 0.96) return true;
+          if (mat && mat.transparent && mat.opacity < 0.65) return true;
+          return false;
+        };
 
-        if (isOuterShellId(first.cid) && canSeeThroughFirst) {
-          const internal = validHits.find((v) => !isOuterShellId(v.cid) && v.cid !== 'atf_fluid');
-          if (internal) return internal.cid;
-        }
+        const solidHit = validHits.find((v) => !isPassThrough(v));
+        if (solidHit) return solidHit.cid;
 
-        return first.cid;
+        const firstNonFluid = validHits.find((v) => v.cid !== 'atf_fluid');
+        return firstNonFluid ? firstNonFluid.cid : validHits[0].cid;
       }
 
       _onPointerMove(e) {
@@ -5857,7 +6216,7 @@
                   c.material.emissiveIntensity = 0.42;
                 } else {
                   c.material.emissive.setHex(c.material.userData._origEmissive || 0x000000);
-                  c.material.emissiveIntensity = 0;
+                  c.material.emissiveIntensity = c.material.userData._origEmissiveIntensity || 0;
                 }
               }
             });
@@ -5924,12 +6283,140 @@
           this.tcMod.coverShellMat.opacity = Math.min(0.95, opacity + 0.05);
           this.tcMod.coverShellMat.transparent = opacity < 0.98;
           this.tcMod.coverShellMat.depthWrite = opacity >= 0.98;
+          this.tcMod.coverShellMat.needsUpdate = true;
         }
         if (this.tcMod.coverRibMat) {
           this.tcMod.coverRibMat.opacity = Math.min(0.95, opacity + 0.05);
           this.tcMod.coverRibMat.transparent = opacity < 0.98;
           this.tcMod.coverRibMat.depthWrite = opacity >= 0.98;
+          this.tcMod.coverRibMat.needsUpdate = true;
         }
+      }
+
+      _applyTransparentDepthGradient(enabled) {
+        const calcDepthStyle = (rMm) => {
+          if (rMm <= 25) return { opacity: 1.0, transparent: false, depthWrite: true, renderOrder: 0 };
+          // Outer-to-inner deterministic renderOrder: outer drums draw before inner gears/hubs so inner parts stay crisp & never flip across 360 deg
+          const ro = Math.max(30, 320 - Math.round(rMm * 2));
+          if (rMm <= 44) {
+            const t = (rMm - 25) / (44 - 25);
+            return { opacity: THREE.MathUtils.lerp(0.92, 0.78, t), transparent: true, depthWrite: false, renderOrder: ro };
+          }
+          if (rMm <= 66) {
+            const t = (rMm - 44) / (66 - 44);
+            return { opacity: THREE.MathUtils.lerp(0.75, 0.54, t), transparent: true, depthWrite: false, renderOrder: ro };
+          }
+          if (rMm <= 88) {
+            const t = (rMm - 66) / (88 - 66);
+            return { opacity: THREE.MathUtils.lerp(0.51, 0.32, t), transparent: true, depthWrite: false, renderOrder: ro };
+          }
+          const t = THREE.MathUtils.clamp((rMm - 88) / 45, 0, 1);
+          return { opacity: THREE.MathUtils.lerp(0.30, 0.19, t), transparent: true, depthWrite: false, renderOrder: ro };
+        };
+
+        this.componentGroups.forEach((grps, id) => {
+          grps.forEach((grp) => {
+            grp.traverse((c) => {
+              if (!c.isMesh || !c.material) return;
+              const mat = c.material;
+              if (!enabled) {
+                c.renderOrder = c.userData._origRenderOrder || 0;
+                if (id !== 'atf_fluid' && id !== 'hydraulic_passages' && mat.userData._origSaved) {
+                  mat.transparent = mat.userData._origTransparent;
+                  mat.opacity = mat.userData._origOpacity;
+                  mat.depthWrite = mat.userData._origDepthWrite;
+                  mat.side = mat.userData._origSide;
+                  mat.needsUpdate = true;
+                }
+                return;
+              }
+              if (id === 'atf_fluid' || id === 'hydraulic_passages') {
+                c.renderOrder = 350;
+                return;
+              }
+              if (c.geometry && c.geometry.type !== 'LatheGeometry' && c.geometry.type !== 'ShapeGeometry' && !c.userData.isOuterShell) {
+                mat.side = THREE.FrontSide;
+              }
+              const rMm = c.userData._radialMm !== undefined ? c.userData._radialMm : 60;
+              if (c.userData.isOuterShell || mat === this.tcMod.coverShellMat || mat === this.tcMod.coverRibMat) {
+                const isOilPan = id === 'main_housing' && mat.userData._origColor === 0x1e293b;
+                const isTcCover = id === 'tc_cover' || mat === this.tcMod.coverShellMat || mat === this.tcMod.coverRibMat;
+                c.renderOrder = isTcCover ? 14 : isOilPan ? 12 : 10;
+                return;
+              }
+              if (id === 'tc_cover' && rMm > 25) {
+                mat.transparent = true;
+                mat.opacity = Math.min(0.95, this.housingOpacity + 0.05);
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = 14;
+                return;
+              }
+              if (id === 'main_housing') {
+                mat.transparent = true;
+                mat.opacity = 0.42;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = 25;
+                return;
+              }
+              if (c.userData.isPlanetGear) {
+                mat.transparent = true;
+                mat.opacity = 0.84;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = 225;
+                return;
+              }
+              if (c.userData.isPlanetPin) {
+                mat.transparent = true;
+                mat.opacity = 0.72;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = 212;
+                return;
+              }
+              if (c.userData.isCarrierPart) {
+                mat.transparent = true;
+                mat.opacity = 0.28;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = 162;
+                return;
+              }
+              if (c.userData.isClutchRail) {
+                mat.transparent = true;
+                mat.opacity = 0.28;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = Math.max(30, 320 - Math.round(rMm * 2) - 4);
+                return;
+              }
+              if (c.userData.isSteelPlate) {
+                mat.transparent = true;
+                mat.opacity = 0.36;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = Math.max(30, 320 - Math.round(rMm * 2));
+                return;
+              }
+              if (c.userData.isFrictionPlate) {
+                mat.transparent = true;
+                mat.opacity = 0.56;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+                c.renderOrder = Math.max(30, 320 - Math.round(rMm * 2) + 8);
+                return;
+              }
+              const style = calcDepthStyle(rMm);
+              mat.transparent = style.transparent;
+              mat.opacity = style.opacity;
+              mat.depthWrite = style.depthWrite;
+              mat.needsUpdate = true;
+              c.renderOrder = style.renderOrder;
+            });
+          });
+        });
       }
 
       setViewMode(mode) {
@@ -5944,6 +6431,12 @@
         const useCutaway = mode !== 'normal' && mode !== 'transparent';
         this.builder.setCutawayClipping(useCutaway);
         this.housingMod.setCutaway(useCutaway);
+        this.clutchMod.setCutCapsVisible(useCutaway && mode !== 'wireframe');
+
+        if (mode !== 'transparent') {
+          this._applyTransparentDepthGradient(false);
+        }
+        this.tcMod.setCutawayVisual(mode);
 
         if (mode === 'normal') {
           this.setHousingOpacity(1.0);
@@ -5954,7 +6447,8 @@
           this.setExplodedAmount(0);
           this.cameraCtrl.setAutoRotate(false);
         } else if (mode === 'transparent') {
-          this.setHousingOpacity(0.26);
+          this.setHousingOpacity(0.15);
+          this._applyTransparentDepthGradient(true);
           this.setExplodedAmount(0);
           this.cameraCtrl.setAutoRotate(false);
         } else if (mode === 'exploded') {
@@ -6003,6 +6497,7 @@
               });
             });
           });
+          this.clutchMod.syncCutCaps();
         }
       }
     }
@@ -6360,7 +6855,7 @@
             const isExp = mode === 'exploded';
             this.el.sliderExplode.value = isExp ? 100 : 0;
             this.el.valExplode.textContent = isExp ? '100%' : '0%';
-            const opVal = mode === 'normal' ? 1.0 : mode === 'transparent' ? 0.26 : 0.85;
+            const opVal = mode === 'normal' ? 1.0 : mode === 'transparent' ? 0.15 : mode === 'exploded' ? 0.75 : 0.85;
             this.el.sliderOpacity.value = opVal;
             this.el.valOpacity.textContent = Math.round(opVal * 100) + '%';
           });
