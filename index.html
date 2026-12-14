@@ -4541,8 +4541,7 @@
         drumTopCap.rotation.y = -Math.PI / 2;
         drumTopCap.position.x = 0.002;
         const drumSideCap = new THREE.Mesh(drumCutGeom, drumCutMat);
-        drumSideCap.rotation.y = -Math.PI / 2;
-        drumSideCap.rotation.z = Math.PI / 2;
+        drumSideCap.rotation.set(Math.PI / 2, 0, Math.PI / 2);
         drumSideCap.position.y = -0.002;
         cutCapsGroup.add(drumTopCap, drumSideCap);
 
@@ -4805,8 +4804,7 @@
         sTop.rotation.y = -Math.PI / 2;
         sTop.position.x = 0.002;
         const sSide = new THREE.Mesh(shellCutGeom, shellCutMat);
-        sSide.rotation.y = -Math.PI / 2;
-        sSide.rotation.z = Math.PI / 2;
+        sSide.rotation.set(Math.PI / 2, 0, Math.PI / 2);
         sSide.position.y = -0.002;
         this.c2.cutCapsGroup.add(sTop, sSide);
 
